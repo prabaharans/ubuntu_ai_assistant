@@ -272,6 +272,46 @@ def _detect_action(apt_cmd):
     if 'remove' in c or 'purge' in c: return 'remove'
     return None
 
+def _simulate_apt(cmd_list):
+    """Run apt with --simulate to detect conflicts and unmet dependencies."""
+    sim_cmd = [c for c in cmd_list if c != 'sudo']
+    # Add -s/--simulate if not present
+    if '-s' not in sim_cmd and '--simulate' not in sim_cmd:
+        sim_cmd.insert(1, '-s')
+    
+    try:
+        proc = subprocess.run(sim_cmd, capture_output=True, text=True, timeout=10)
+        return proc.returncode, proc.stdout, proc.stderr
+    except Exception as e:
+        return -1, "", str(e)
+
+def _get_conflict_explanation(api_key, error_msg, command):
+    """Ask Gemini to explain the APT conflict and suggest pinning/alternatives."""
+    system_prompt = (
+        "You are an Ubuntu APT expert. Analysis of package conflicts is your specialty. "
+        "The user tried to run a command and it failed with unmet dependencies. "
+        "Provide a structured response in the following format:\n\n"
+        "ROOT CAUSE: (Why does this fail? e.g. Version mismatch in libc6)\n"
+        "EXPLANATION: (One clear sentence in plain English)\n"
+        "SUGGESTED ACTION: (A specific command or strategy: e.g. 'sudo apt install package=version' or 'Try package-common instead')\n"
+        "PINNING ADVICE: (If applicable, suggest a /etc/apt/preferences.d/ entry)\n"
+    )
+    
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={api_key}"
+    payload = {
+        "systemInstruction": {"parts": [{"text": system_prompt}]},
+        "contents": [{"role": "user", "parts": [{"text": f"Command: {command}\n\nError Output:\n{error_msg}"}]}],
+        "generationConfig": {"temperature": 0.2}
+    }
+    
+    req = urllib.request.Request(url, data=json.dumps(payload).encode('utf-8'), headers={'Content-Type': 'application/json'})
+    try:
+        with urllib.request.urlopen(req) as resp:
+            result = json.loads(resp.read())
+            return result['candidates'][0]['content']['parts'][0]['text'].strip()
+    except Exception as e:
+        return f"Could not analyze conflict: {e}"
+
 def _run_apt(cmd_list):
     """Execute an apt command, capturing exit code."""
     print(f"\n{C.DIM}Running: {' '.join(cmd_list)}{C.RESET}\n")
@@ -287,9 +327,10 @@ def run_apt_ai(natural_query, dry_run=False, api_key=None):
     """
     Full pipeline:
       1. Translate NL → apt command
-      2. Fetch plain-English summary
-      3. Show confirmation dialog
-      4. Execute & record undo entry
+      2. Simulate execution to detect conflicts
+      3. If conflict: AI Root Cause Analysis
+      4. Else: Fetch plain-English summary + Confirmation
+      5. Execute & record undo entry
     """
     if api_key is None:
         api_key = load_api_key()
@@ -298,7 +339,30 @@ def run_apt_ai(natural_query, dry_run=False, api_key=None):
     apt_command = nl_to_apt(api_key, natural_query)
     print(f"{C.CYAN}Command:{C.RESET}     {apt_command}")
 
-    summary = _ai_plain_english_summary(api_key, apt_command)
+    cmd_list = apt_command.split()
+    
+    # ── Simulation Phase ──
+    print(f"{C.DIM}Simulating package changes...{C.RESET}")
+    ret_sim, out_sim, err_sim = _simulate_apt(cmd_list)
+    
+    has_conflict = "unmet dependencies" in out_sim.lower() or "unmet dependencies" in err_sim.lower() or ret_sim != 0
+    
+    if has_conflict and any(verb in apt_command for verb in ['install', 'remove', 'upgrade']):
+        print(f"\n{C.RED}{C.BOLD}Dependency Conflict Detected!{C.RESET}")
+        print(f"{C.DIM}Gathering AI Root Cause Analysis...{C.RESET}\n")
+        
+        explanation = _get_conflict_explanation(api_key, out_sim + err_sim, apt_command)
+        
+        print(f"{'─'*52}")
+        print(f"{C.YELLOW}{explanation}{C.RESET}")
+        print(f"{'─'*52}\n")
+        
+        # Still allow the user to try running it if they want to override AI caution
+        # (Though usually apt will just fail again)
+        summary = "CONFLICT DETECTED. See AI Analysis above."
+    else:
+        # Normal flow
+        summary = _ai_plain_english_summary(api_key, apt_command)
 
     action   = _detect_action(apt_command)
     packages = _extract_packages(apt_command)
@@ -312,7 +376,6 @@ def run_apt_ai(natural_query, dry_run=False, api_key=None):
         print(f"{C.YELLOW}[Dry-run] Would execute: {apt_command}{C.RESET}")
         return
 
-    cmd_list = apt_command.split()
     ret = _run_apt(cmd_list)
 
     # Record undo entry only for install / remove operations that succeeded

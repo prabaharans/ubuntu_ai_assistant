@@ -188,6 +188,52 @@ export default class UbuntuAIExtension extends Extension {
         });
         this._indicator.menu.addMenuItem(openVisionItem);
 
+        // AI Package Manager
+        const openAptItem = new PopupMenu.PopupMenuItem('Open AI Package Manager');
+        openAptItem.connect('activate', () => {
+             try {
+                 const process = new Gio.Subprocess({
+                     argv: ['gnome-terminal', '--', 'bash', '-c', 'cd ~/ubuntu_ai_assistant && python3 ./ubuntu_ai_apt.py; echo "Type your request (e.g. install vlc):"; read query; python3 ./ubuntu_ai_apt.py "$query"; exec bash'],
+                     flags: Gio.SubprocessFlags.NONE
+                 });
+                 process.init(null);
+             } catch (e) {
+                 console.error(`[Ubuntu AI] Error launching APT tool: ${e.message}`);
+             }
+        });
+        this._indicator.menu.addMenuItem(openAptItem);
+
+        // Install APT Hook (Sudo required)
+        const installHookItem = new PopupMenu.PopupMenuItem('Setup APT Monitoring Hook');
+        installHookItem.connect('activate', () => {
+             try {
+                 const process = new Gio.Subprocess({
+                     argv: ['gnome-terminal', '--', 'bash', '-c', 'cd ~/ubuntu_ai_assistant && python3 ./ubuntu_ai_apt.py --install-hook; exec bash'],
+                     flags: Gio.SubprocessFlags.NONE
+                 });
+                 process.init(null);
+             } catch (set_e) {
+                 console.error(`[Ubuntu AI] Error installing APT hook: ${set_e.message}`);
+             }
+        });
+        this._indicator.menu.addMenuItem(installHookItem);
+
+        // Workflow Recommendations
+        const openProfilerItem = new PopupMenu.PopupMenuItem('Analyze Workflow Profiler');
+        openProfilerItem.connect('activate', () => {
+             try {
+                 Main.notify('Ubuntu AI', 'Analyzing your apps and history for custom recommendations...');
+                 const process = new Gio.Subprocess({
+                     argv: ['gnome-terminal', '--', 'bash', '-c', 'cd ~/ubuntu_ai_assistant && ./ubuntu_ai_profiler.py; exec bash'],
+                     flags: Gio.SubprocessFlags.NONE
+                 });
+                 process.init(null);
+             } catch (e) {
+                 console.error(`[Ubuntu AI] Error launching Profiler tool: ${e.message}`);
+             }
+        });
+        this._indicator.menu.addMenuItem(openProfilerItem);
+
         // Spacer
         this._indicator.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
