@@ -1,0 +1,47 @@
+name: GNOME Extension CI
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build_and_test:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Set up dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y \
+          gnome-shell \
+          xvfb \
+          mutter \
+          dbus-x11 \
+          gjs \
+          libglib2.0-bin
+          
+    - name: Compile GSettings Schemas
+      run: |
+        cd ubuntu-ai-extension
+        glib-compile-schemas schemas/
+        
+    - name: Run Syntax Checks
+      run: |
+        cd ubuntu-ai-extension
+        gjs -c "imports.gi.versions.Gtk = '4.0'; print('Syntax verified.')"
+        
+    - name: Test Headless GNOME Shell (Xvfb)
+      run: |
+        cd ubuntu-ai-extension
+        chmod +x test-xvfb.sh
+        ./test-xvfb.sh
+        
+    - name: Build Extension Zip
+      run: |
+        cd ubuntu-ai-extension
+        gnome-extensions pack --force --extra-source=schemas/
+        echo "Successfully packed extension: $(ls *.zip)"

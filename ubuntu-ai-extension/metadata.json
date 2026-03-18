@@ -1,0 +1,12 @@
+{
+  "name": "Ubuntu AI",
+  "description": "Seamlessly integrates the Ubuntu AI Assistant into the GNOME panel.",
+  "uuid": "ubuntu-ai@prabaharan.github.com",
+  "shell-version": [
+    "45",
+    "46",
+    "47"
+  ],
+  "url": "https://github.com/prabaharans/ubuntu_ai_assistant",
+  "settings-schema": "org.gnome.shell.extensions.ubuntu-ai"
+}

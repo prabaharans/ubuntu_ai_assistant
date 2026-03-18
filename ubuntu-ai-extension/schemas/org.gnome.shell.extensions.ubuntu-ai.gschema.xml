@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.ubuntu-ai" path="/org/gnome/shell/extensions/ubuntu-ai/">
+    <key name="api-key" type="s">
+      <default>''</default>
+      <summary>Gemini API Key</summary>
+      <description>The API key required for full assistant functionality.</description>
+    </key>
+    <key name="show-icon" type="b">
+      <default>true</default>
+      <summary>Show Desktop Icon</summary>
+      <description>Display the Ubuntu AI icon in the top panel.</description>
+    </key>
+  </schema>
+</schemalist>
