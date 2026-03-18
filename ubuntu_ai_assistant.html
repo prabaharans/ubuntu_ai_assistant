@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ubuntu AI Assistant</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Ubuntu:ital,wght@0,300;0,400;0,500;0,700;1,400&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ─── Reset & Root ─────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --orange:       #E95420;
+      --orange-dark:  #C34113;
+      --orange-glow:  rgba(233,84,32,0.18);
+      --aubergine:    #2C001E;
+      --aubergine2:   #380028;
+      --bg:           #1A1A1A;
+      --surface:      #242424;
+      --surface2:     #2D2D2D;
+      --surface3:     #363636;
+      --border:       rgba(255,255,255,0.07);
+      --border2:      rgba(255,255,255,0.13);
+      --text:         #EAE8E5;
+      --text2:        #A8A5A2;
+      --text3:        #6E6B68;
+      --green:        #28C840;
+      --yellow:       #FEBC2E;
+      --red:          #FF5F57;
+      --font:         'Ubuntu', sans-serif;
+      --mono:         'Ubuntu Mono', monospace;
+      --radius:       10px;
+      --radius-sm:    6px;
+    }
+
+    html, body {
+      height: 100%;
+      background: #111;
+      font-family: var(--font);
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    /* ─── Desktop Backdrop ──────────────────────────────────── */
+    .desktop {
+      width: 100vw;
+      height: 100vh;
+      background:
+        radial-gradient(ellipse at 20% 50%, rgba(44,0,30,0.6) 0%, transparent 60%),
+        radial-gradient(ellipse at 80% 20%, rgba(233,84,32,0.08) 0%, transparent 50%),
+        #111;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    /* ─── Top Panel (GNOME-style) ───────────────────────────── */
+    .top-panel {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 32px;
+      background: rgba(20,0,14,0.92);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      gap: 16px;
+      z-index: 100;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+
+    .panel-activities {
+      font-size: 13px;
+      font-weight: 500;
+      color: #fff;
+      cursor: pointer;
+      padding: 2px 8px;
+      border-radius: 4px;
+      transition: background 0.15s;
+    }
+    .panel-activities:hover { background: rgba(255,255,255,0.1); }
+
+    .panel-clock {
+      margin-left: auto;
+      font-size: 12.5px;
+      color: rgba(255,255,255,0.8);
+      font-weight: 400;
+    }
+
+    .panel-icons {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .panel-icon {
+      font-size: 13px;
+      color: rgba(255,255,255,0.7);
+      cursor: pointer;
+    }
+
+    /* ─── App Window ────────────────────────────────────────── */
+    .app-window {
+      width: min(1060px, calc(100vw - 40px));
+      height: min(700px, calc(100vh - 60px));
+      margin-top: 32px;
+      background: var(--bg);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow:
+        0 0 0 1px rgba(0,0,0,0.6),
+        0 24px 80px rgba(0,0,0,0.7),
+        0 0 60px rgba(233,84,32,0.04);
+      animation: windowOpen 0.25s cubic-bezier(0.34,1.3,0.64,1);
+    }
+
+    @keyframes windowOpen {
+      from { opacity: 0; transform: scale(0.95); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+
+    /* ─── Title Bar ─────────────────────────────────────────── */
+    .titlebar {
+      height: 40px;
+      background: #1E1E1E;
+      border-bottom: 1px solid rgba(0,0,0,0.5);
+      display: flex;
+      align-items: center;
+      padding: 0 14px;
+      gap: 10px;
+      flex-shrink: 0;
+      -webkit-app-region: drag;
+      user-select: none;
+    }
+
+    .traffic-lights {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+    }
+    .tl {
+      width: 13px; height: 13px;
+      border-radius: 50%;
+      cursor: pointer;
+      border: none;
+      position: relative;
+      transition: filter 0.15s;
+    }
+    .tl:hover { filter: brightness(1.2); }
+    .tl-close  { background: var(--red); }
+    .tl-min    { background: var(--yellow); }
+    .tl-max    { background: var(--green); }
+
+    .titlebar-title {
+      flex: 1;
+      text-align: center;
+      font-size: 13px;
+      color: var(--text2);
+      font-weight: 400;
+      letter-spacing: 0.02em;
+    }
+
+    .titlebar-spacer { width: 59px; }
+
+    /* ─── App Body ──────────────────────────────────────────── */
+    .app-body {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ─── Sidebar ───────────────────────────────────────────── */
+    .sidebar {
+      width: 230px;
+      background: var(--aubergine);
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid rgba(0,0,0,0.4);
+      flex-shrink: 0;
+    }
+
+    .sidebar-header {
+      padding: 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .app-logo {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .logo-ring {
+      width: 38px; height: 38px;
+      border-radius: 50%;
+      background: var(--orange);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      position: relative;
+      box-shadow: 0 0 0 3px rgba(233,84,32,0.25);
+    }
+
+    .logo-ring svg {
+      width: 20px; height: 20px;
+      fill: #fff;
+    }
+
+    .logo-label { line-height: 1.25; }
+    .logo-name  { font-size: 15px; font-weight: 500; color: #fff; }
+    .logo-sub   { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 1px; }
+
+    /* Search */
+    .sidebar-search {
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .search-wrap {
+      background: rgba(0,0,0,0.25);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 10px;
+    }
+    .search-wrap svg { width: 13px; height: 13px; fill: rgba(255,255,255,0.3); flex-shrink: 0; }
+    .search-wrap input {
+      background: transparent;
+      border: none;
+      outline: none;
+      color: rgba(255,255,255,0.7);
+      font-family: var(--font);
+      font-size: 12.5px;
+      width: 100%;
+    }
+    .search-wrap input::placeholder { color: rgba(255,255,255,0.25); }
+
+    /* Nav */
+    .nav-group { padding: 8px 8px 4px; }
+    .nav-group-label {
+      font-size: 10px;
+      color: rgba(255,255,255,0.28);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      padding: 4px 8px 5px;
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      color: rgba(255,255,255,0.55);
+      font-size: 13px;
+      transition: all 0.15s;
+      position: relative;
+    }
+    .nav-item:hover {
+      background: rgba(255,255,255,0.07);
+      color: rgba(255,255,255,0.9);
+    }
+    .nav-item.active {
+      background: var(--orange);
+      color: #fff;
+      font-weight: 500;
+    }
+    .nav-item.active::before {
+      content: '';
+      position: absolute;
+      left: -8px; top: 50%;
+      transform: translateY(-50%);
+      width: 3px; height: 20px;
+      background: #fff;
+      border-radius: 0 3px 3px 0;
+    }
+    .nav-icon {
+      width: 16px; height: 16px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .nav-icon svg { width: 15px; height: 15px; fill: currentColor; }
+
+    /* Quick Actions */
+    .quick-actions {
+      margin-top: auto;
+      padding: 8px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    .qa-title {
+      font-size: 10px;
+      color: rgba(255,255,255,0.28);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      padding: 6px 8px 7px;
+    }
+    .qa-btn {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: rgba(0,0,0,0.2);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: var(--radius-sm);
+      color: rgba(255,255,255,0.5);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      padding: 6px 10px;
+      cursor: pointer;
+      margin-bottom: 4px;
+      transition: all 0.15s;
+    }
+    .qa-btn:hover {
+      background: var(--orange-glow);
+      color: var(--orange);
+      border-color: rgba(233,84,32,0.3);
+    }
+    .qa-btn:last-child { margin-bottom: 0; }
+
+    /* ─── Chat Area ─────────────────────────────────────────── */
+    .chat-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    /* Chat Header */
+    .chat-header {
+      padding: 10px 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .ch-avatar {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--orange), var(--orange-dark));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .ch-avatar svg { width: 18px; height: 18px; fill: #fff; }
+    .ch-info { flex: 1; }
+    .ch-name { font-size: 14px; font-weight: 500; color: var(--text); }
+    .ch-status { display: flex; align-items: center; gap: 5px; margin-top: 1px; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+    .ch-status-txt { font-size: 11px; color: var(--text2); }
+
+    .ch-badges { display: flex; gap: 6px; align-items: center; }
+    .badge {
+      font-size: 10.5px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-family: var(--mono);
+      border: 1px solid;
+    }
+    .badge-model {
+      color: var(--orange);
+      background: var(--orange-glow);
+      border-color: rgba(233,84,32,0.3);
+    }
+    .badge-ubuntu {
+      color: rgba(255,255,255,0.5);
+      background: rgba(255,255,255,0.04);
+      border-color: rgba(255,255,255,0.1);
+    }
+
+    /* Clear button */
+    .clear-btn {
+      background: transparent;
+      border: 1px solid var(--border2);
+      border-radius: var(--radius-sm);
+      color: var(--text2);
+      font-family: var(--font);
+      font-size: 12px;
+      padding: 4px 10px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .clear-btn:hover {
+      background: rgba(255,255,255,0.05);
+      color: var(--text);
+    }
+
+    /* Messages */
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 20px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      scroll-behavior: smooth;
+    }
+    .messages::-webkit-scrollbar { width: 5px; }
+    .messages::-webkit-scrollbar-track { background: transparent; }
+    .messages::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 4px; }
+    .messages::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.15); }
+
+    /* Welcome */
+    .welcome-banner {
+      text-align: center;
+      padding: 30px 20px 10px;
+      animation: fadeUp 0.4s ease;
+    }
+    .wb-icon {
+      width: 56px; height: 56px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--orange), #b53200);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 14px;
+      box-shadow: 0 0 0 8px rgba(233,84,32,0.1);
+    }
+    .wb-icon svg { width: 28px; height: 28px; fill: #fff; }
+    .wb-title { font-size: 20px; font-weight: 500; color: var(--text); margin-bottom: 6px; }
+    .wb-sub { font-size: 13px; color: var(--text2); line-height: 1.6; max-width: 400px; margin: 0 auto 18px; }
+    .wb-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .chip {
+      background: var(--surface2);
+      border: 1px solid var(--border2);
+      border-radius: 20px;
+      padding: 5px 13px;
+      font-size: 12px;
+      color: var(--text2);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .chip:hover {
+      background: var(--orange-glow);
+      color: var(--orange);
+      border-color: rgba(233,84,32,0.35);
+    }
+
+    /* Message rows */
+    .msg {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      animation: fadeUp 0.2s ease;
+      max-width: 860px;
+    }
+    @keyframes fadeUp {
+      from { opacity:0; transform:translateY(8px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+    .msg.user { flex-direction: row-reverse; margin-left: auto; }
+
+    .msg-av {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 600;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .msg-av.ai  { background: var(--orange); color: #fff; }
+    .msg-av.ai svg { width: 15px; height: 15px; fill: #fff; }
+    .msg-av.usr { background: var(--surface3); color: var(--text2); font-size: 11px; }
+
+    .msg-body { flex: 1; min-width: 0; }
+    .msg-meta {
+      font-size: 11px;
+      color: var(--text3);
+      margin-bottom: 5px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .msg.user .msg-meta { flex-direction: row-reverse; }
+    .msg-meta-name { color: var(--text2); font-weight: 500; }
+    .msg-meta-name.ai-name { color: var(--orange); }
+
+    .msg-bubble {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 4px 12px 12px 12px;
+      padding: 11px 15px;
+      font-size: 13.5px;
+      color: var(--text);
+      line-height: 1.65;
+      word-break: break-word;
+    }
+    .msg.user .msg-bubble {
+      background: rgba(233,84,32,0.1);
+      border-color: rgba(233,84,32,0.2);
+      border-radius: 12px 4px 12px 12px;
+    }
+
+    /* Inline code */
+    .msg-bubble code {
+      font-family: var(--mono);
+      background: rgba(0,0,0,0.35);
+      color: #E9967A;
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-size: 12.5px;
+    }
+
+    /* Code block */
+    .code-block {
+      background: #0D0D0D;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 8px;
+      margin: 10px 0 4px;
+      overflow: hidden;
+    }
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: rgba(255,255,255,0.04);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .code-lang {
+      font-size: 11px;
+      color: rgba(255,255,255,0.35);
+      font-family: var(--mono);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .copy-btn {
+      background: transparent;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 4px;
+      color: rgba(255,255,255,0.4);
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 2px 8px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .copy-btn:hover { background: rgba(255,255,255,0.07); color: rgba(255,255,255,0.8); }
+    .code-body {
+      padding: 12px 14px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      color: #90EE90;
+      overflow-x: auto;
+      white-space: pre;
+      line-height: 1.6;
+    }
+    .code-body::-webkit-scrollbar { height: 4px; }
+    .code-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+
+    /* Ordered list */
+    .msg-bubble ol { padding-left: 18px; margin: 4px 0; }
+    .msg-bubble ol li { margin-bottom: 4px; line-height: 1.6; }
+    .msg-bubble ul { padding-left: 18px; margin: 4px 0; }
+    .msg-bubble ul li { margin-bottom: 3px; line-height: 1.6; }
+    .msg-bubble strong { color: #fff; font-weight: 500; }
+
+    /* Typing indicator */
+    .typing-bubble {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 4px 12px 12px 12px;
+      padding: 12px 16px;
+      display: inline-flex;
+      gap: 5px;
+      align-items: center;
+    }
+    .t-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--text3);
+      animation: tdot 1.2s infinite ease-in-out;
+    }
+    .t-dot:nth-child(2) { animation-delay: 0.18s; }
+    .t-dot:nth-child(3) { animation-delay: 0.36s; }
+    @keyframes tdot {
+      0%,60%,100% { transform: translateY(0); opacity: 0.5; }
+      30%          { transform: translateY(-5px); opacity: 1; }
+    }
+
+    /* ─── Input Bar ─────────────────────────────────────────── */
+    .input-bar {
+      padding: 12px 18px 14px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .input-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+    }
+
+    .input-box {
+      flex: 1;
+      background: var(--bg);
+      border: 1.5px solid var(--border2);
+      border-radius: 10px;
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      padding: 8px 12px;
+      transition: border-color 0.2s;
+    }
+    .input-box:focus-within {
+      border-color: var(--orange);
+      box-shadow: 0 0 0 3px rgba(233,84,32,0.12);
+    }
+
+    .input-prompt {
+      font-family: var(--mono);
+      font-size: 14px;
+      color: var(--orange);
+      padding-bottom: 2px;
+      flex-shrink: 0;
+      line-height: 1.5;
+      align-self: flex-end;
+    }
+
+    #userInput {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 14px;
+      resize: none;
+      min-height: 24px;
+      max-height: 120px;
+      line-height: 1.5;
+      overflow-y: auto;
+    }
+    #userInput::placeholder { color: var(--text3); }
+    #userInput::-webkit-scrollbar { width: 3px; }
+    #userInput::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+
+    .send-btn {
+      width: 40px; height: 40px;
+      border-radius: 10px;
+      background: var(--orange);
+      border: none;
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
+      box-shadow: 0 2px 8px rgba(233,84,32,0.35);
+    }
+    .send-btn svg { width: 17px; height: 17px; fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .send-btn:hover { background: var(--orange-dark); box-shadow: 0 4px 16px rgba(233,84,32,0.5); }
+    .send-btn:active { transform: scale(0.94); }
+    .send-btn:disabled { background: #3A3A3A; box-shadow: none; cursor: not-allowed; }
+
+    .input-hint {
+      font-size: 11px;
+      color: var(--text3);
+      margin-top: 6px;
+      text-align: center;
+      letter-spacing: 0.01em;
+    }
+
+    /* ─── Toast ─────────────────────────────────────────────── */
+    .toast {
+      position: fixed;
+      bottom: 24px; right: 24px;
+      background: var(--surface3);
+      border: 1px solid var(--border2);
+      border-radius: 8px;
+      padding: 9px 16px;
+      font-size: 13px;
+      color: var(--text);
+      z-index: 999;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: all 0.2s;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* ─── Modal ─────────────────────────────────────────────── */
+    .modal-overlay {
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.6); backdrop-filter: blur(4px);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 2000; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+    }
+    .modal-overlay.show { opacity: 1; pointer-events: auto; }
+    .modal {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      width: 400px; max-width: 90%; padding: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+      transform: scale(0.95); transition: transform 0.2s;
+    }
+    .modal-overlay.show .modal { transform: scale(1); }
+    .modal h3 { margin-bottom: 15px; font-weight: 500; font-size: 18px; color: var(--text); }
+    .modal p { font-size: 13px; color: var(--text2); margin-bottom: 20px; line-height: 1.5; }
+    .modal input {
+      width: 100%; padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border2);
+      background: var(--bg); color: var(--text); margin-bottom: 20px; font-family: var(--mono);
+      outline: none; font-size: 14px;
+    }
+    .modal input:focus { border-color: var(--orange); }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+    .modal-actions button {
+      padding: 9px 18px; border-radius: var(--radius-sm); cursor: pointer; border: none; font-family: var(--font); font-size: 13px; font-weight: 500; transition: all 0.15s;
+    }
+    .btn-cancel { background: transparent; color: var(--text); border: 1px solid var(--border2); }
+    .btn-cancel:hover { background: rgba(255,255,255,0.05); }
+    .btn-save { background: var(--orange); color: #fff; box-shadow: 0 2px 8px rgba(233,84,32,0.3); }
+    .btn-save:hover { background: var(--orange-dark); box-shadow: 0 4px 12px rgba(233,84,32,0.4); }
+
+    /* ─── Responsive ────────────────────────────────────────── */
+    @media (max-width: 640px) {
+      .sidebar { display: none; }
+      .ch-badges { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Top Panel -->
+<div class="top-panel">
+  <span class="panel-activities">Activities</span>
+  <div class="panel-icons">
+    <span class="panel-icon">🔋</span>
+    <span class="panel-icon">📶</span>
+    <span class="panel-icon">🔊</span>
+  </div>
+  <div class="panel-clock" id="panelClock"></div>
+</div>
+
+<!-- Desktop -->
+<div class="desktop">
+  <div class="app-window">
+
+    <!-- Title Bar -->
+    <div class="titlebar">
+      <div class="traffic-lights">
+        <div class="tl tl-close" title="Close"></div>
+        <div class="tl tl-min"   title="Minimize"></div>
+        <div class="tl tl-max"   title="Maximize"></div>
+      </div>
+      <div class="titlebar-title">Ubuntu AI Assistant</div>
+      <div class="titlebar-spacer"></div>
+    </div>
+
+    <!-- Body -->
+    <div class="app-body">
+
+      <!-- Sidebar -->
+      <div class="sidebar">
+        <div class="sidebar-header">
+          <div class="app-logo">
+            <div class="logo-ring">
+              <!-- Ubuntu circle-of-friends -->
+              <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 4a2 2 0 110 4 2 2 0 010-4zm-5.6 8.8a2 2 0 110-4 2 2 0 010 4zm11.2 0a2 2 0 110-4 2 2 0 010 4z"/>
+              </svg>
+            </div>
+            <div class="logo-label">
+              <div class="logo-name">Ubuntu AI</div>
+              <div class="logo-sub">Built-in Assistant</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sidebar-search">
+          <div class="search-wrap">
+            <svg viewBox="0 0 24 24"><path d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="2" stroke-linecap="round"/></svg>
+            <input type="text" placeholder="Search topics..." id="sidebarSearch" />
+          </div>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">Main</div>
+          <div class="nav-item active" data-q="">
+            <span class="nav-icon">
+              <svg viewBox="0 0 24 24"><path d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            Chat
+          </div>
+          <div class="nav-item" data-q="Show me a full Ubuntu system overview with hardware, OS version, and resources">
+            <span class="nav-icon">
+              <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 21h8M12 17v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </span>
+            System Info
+          </div>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">Topics</div>
+          <div class="nav-item" data-q="Explain Ubuntu terminal commands for beginners with examples">
+            <span class="nav-icon">
+              <svg viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+            </span>
+            Terminal
+          </div>
+          <div class="nav-item" data-q="How does apt package management work on Ubuntu? Show common commands">
+            <span class="nav-icon">
+              <svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+            </span>
+            Packages
+          </div>
+          <div class="nav-item" data-q="How do Linux file permissions work? Explain chmod, chown with examples">
+            <span class="nav-icon">
+              <svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+            </span>
+            Files & Permissions
+          </div>
+          <div class="nav-item" data-q="How do I configure networking on Ubuntu using netplan and nmcli?">
+            <span class="nav-icon">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+            </span>
+            Networking
+          </div>
+          <div class="nav-item" data-q="How do I manage systemd services on Ubuntu? Show start, stop, enable, status commands">
+            <span class="nav-icon">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M19.07 4.93a10 10 0 010 14.14M4.93 4.93a10 10 0 000 14.14M12 2v2M12 20v2M2 12H0M24 12h-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>
+            </span>
+            Services
+          </div>
+          <div class="nav-item" data-q="How do I manage users and groups on Ubuntu? Show useradd, passwd, sudo examples">
+            <span class="nav-icon">
+              <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            Users
+          </div>
+          <div class="nav-item" data-q="How do I write bash shell scripts on Ubuntu? Show a practical example">
+            <span class="nav-icon">
+              <svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><polyline points="8 6 2 12 8 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            Shell Scripting
+          </div>
+          <div class="nav-item" data-q="How do I use Docker on Ubuntu? Show install and basic container commands">
+            <span class="nav-icon">
+              <svg viewBox="0 0 24 24"><rect x="3" y="11" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="10" y="11" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="10" y="4" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M21 12c0-3.87-3.13-7-7-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M21 12h-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </span>
+            Docker
+          </div>
+        </div>
+
+        <div class="quick-actions">
+          <div class="qa-title">Quick Help</div>
+          <button class="qa-btn" onclick="prefill('How do I update Ubuntu to the latest packages?')">$ sudo apt update && upgrade</button>
+          <button class="qa-btn" onclick="prefill('How do I check disk usage on Ubuntu?')">$ df -h && du -sh</button>
+          <button class="qa-btn" onclick="prefill('How do I monitor system resources in real time?')">$ htop / top / vmstat</button>
+          <button class="qa-btn" onclick="prefill('How do I configure UFW firewall on Ubuntu?')">$ ufw status / rules</button>
+          <button class="qa-btn" onclick="prefill('How do I check system logs in Ubuntu?')">$ journalctl -xe</button>
+        </div>
+      </div>
+
+      <!-- Chat Area -->
+      <div class="chat-area">
+        <div class="chat-header">
+          <div class="ch-avatar">
+            <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 4a2 2 0 110 4 2 2 0 010-4zm-5.6 8.8a2 2 0 110-4 2 2 0 010 4zm11.2 0a2 2 0 110-4 2 2 0 010 4z"/></svg>
+          </div>
+          <div class="ch-info">
+            <div class="ch-name">Ubuntu AI Assistant</div>
+            <div class="ch-status">
+              <div class="status-dot"></div>
+              <div class="ch-status-txt">Connected · Ready to assist</div>
+            </div>
+          </div>
+          <div class="ch-badges">
+            <div class="badge badge-model">gemini-1.5-flash</div>
+            <div class="badge badge-ubuntu">Ubuntu 24.04 LTS</div>
+          </div>
+          <button class="clear-btn" onclick="openSettings()" style="margin-right: 8px;">⚙️ Settings</button>
+          <button class="clear-btn" onclick="clearChat()">Clear chat</button>
+        </div>
+
+        <div class="messages" id="messages">
+          <div class="welcome-banner" id="welcomeBanner">
+            <div class="wb-icon">
+              <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 4a2 2 0 110 4 2 2 0 010-4zm-5.6 8.8a2 2 0 110-4 2 2 0 010 4zm11.2 0a2 2 0 110-4 2 2 0 010 4z" fill="#fff"/></svg>
+            </div>
+            <div class="wb-title">Welcome to Ubuntu AI</div>
+            <div class="wb-sub">Your built-in assistant for Ubuntu Linux. Ask anything — from terminal tricks to system configuration.</div>
+            <div class="wb-chips">
+              <div class="chip" onclick="prefill('How do I install software on Ubuntu?')">Install software</div>
+              <div class="chip" onclick="prefill('What are the most useful terminal commands?')">Terminal commands</div>
+              <div class="chip" onclick="prefill('How do I set up SSH on Ubuntu?')">SSH setup</div>
+              <div class="chip" onclick="prefill('How do I fix broken packages in Ubuntu?')">Fix broken packages</div>
+              <div class="chip" onclick="prefill('How do I schedule tasks with cron?')">Cron jobs</div>
+              <div class="chip" onclick="prefill('How do I configure a firewall with UFW?')">Firewall setup</div>
+              <div class="chip" onclick="prefill('How do I mount a drive in Ubuntu?')">Mount drives</div>
+              <div class="chip" onclick="prefill('How do I check Ubuntu version?')">Check OS version</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="input-bar">
+          <div class="input-row">
+            <div class="input-box">
+              <span class="input-prompt">~$</span>
+              <textarea id="userInput" rows="1" placeholder="Ask anything about Ubuntu Linux..." onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+            </div>
+            <button class="send-btn" id="sendBtn" onclick="sendMessage()" title="Send (Enter)">
+              <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            </button>
+          </div>
+          <div class="input-hint">Enter to send · Shift+Enter for new line · Powered by Gemini AI</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Settings Modal -->
+<div class="modal-overlay" id="settingsModalOverlay">
+  <div class="modal">
+    <h3>AI Configuration</h3>
+    <p>Enter your Gemini API Key to enable full functionality. Without a key, the assistant will use built-in offline mock responses for basic system queries.</p>
+    <input type="password" id="apiKeyInput" placeholder="AIzaSy...">
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeSettings()">Cancel</button>
+      <button class="btn-save" onclick="saveSettings()">Save Key</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* ── Clock ─────────────────────────────────────────────── */
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('panelClock').textContent =
+      now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) + '  ' +
+      now.toLocaleDateString([], {weekday:'short', month:'short', day:'numeric'});
+  }
+  updateClock();
+  setInterval(updateClock, 10000);
+
+  /* ── State ─────────────────────────────────────────────── */
+  const history = [];
+  const messagesEl = document.getElementById('messages');
+  const inputEl    = document.getElementById('userInput');
+  const sendBtn    = document.getElementById('sendBtn');
+
+  const SYSTEM = `You are Ubuntu AI — a built-in AI assistant deeply integrated into the Ubuntu Linux desktop environment (GNOME, Ubuntu 24.04 LTS). You are displayed inside a native-looking app window.
+
+PERSONA: Knowledgeable, efficient, friendly. You speak clearly and practically. You love Linux and help users get things done fast.
+
+EXPERTISE:
+- Ubuntu/Debian ecosystem: apt, dpkg, snap, flatpak
+- Shell: bash, zsh, fish — scripting, aliases, .bashrc/.zshrc
+- File system: hierarchy, permissions (chmod/chown/ACL), inodes, symlinks
+- Networking: netplan, nmcli, ip, ssh, ufw, iptables, curl, wget
+- Systemd: services, targets, timers, journalctl, systemctl
+- Security: ufw, fail2ban, AppArmor, updates/upgrades, SSH hardening
+- Users & groups: useradd, usermod, passwd, sudo, /etc/sudoers
+- Storage: fdisk, lsblk, mount, fstab, LVM, RAID
+- GNOME desktop: settings, extensions, dconf, gsettings
+- Development: git, docker, python, nodejs environments on Ubuntu
+- Performance: htop, vmstat, iotop, sysstat, tuning
+- Snap/Flatpak: managing confined applications
+
+RESPONSE STYLE:
+- Be concise and practical — users want to get things done
+- Use fenced code blocks (\`\`\`bash ... \`\`\`) for all commands
+- Give brief explanations before/after commands
+- For multi-step tasks, number the steps clearly
+- Mention both CLI and GUI approaches when relevant
+- Tailor advice specifically to Ubuntu/Debian — not generic Linux
+- When relevant, mention which Ubuntu version introduced a feature`;
+
+  /* ── Nav click ─────────────────────────────────────────── */
+  document.querySelectorAll('.nav-item').forEach(item => {
+    item.addEventListener('click', () => {
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      item.classList.add('active');
+      const q = item.dataset.q;
+      if (q) prefill(q);
+    });
+  });
+
+  /* ── Sidebar search ────────────────────────────────────── */
+  document.getElementById('sidebarSearch').addEventListener('input', function() {
+    const v = this.value.toLowerCase();
+    document.querySelectorAll('.nav-item').forEach(item => {
+      item.style.display = item.textContent.toLowerCase().includes(v) ? '' : 'none';
+    });
+  });
+
+  /* ── Auto resize textarea ──────────────────────────────── */
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+  }
+
+  /* ── Keyboard ──────────────────────────────────────────── */
+  function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  }
+
+  /* ── Prefill ───────────────────────────────────────────── */
+  function prefill(text) {
+    inputEl.value = text;
+    autoResize(inputEl);
+    inputEl.focus();
+  }
+
+  /* ── Format message content ────────────────────────────── */
+  function formatContent(raw) {
+    // Escape HTML first
+    let text = raw
+      .replace(/&/g,'&amp;')
+      .replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;');
+
+    // Code blocks
+    text = text.replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+      const langLabel = lang || 'bash';
+      const safeCode = code.trim();
+      return `<div class="code-block">
+        <div class="code-header">
+          <span class="code-lang">${langLabel}</span>
+          <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+        </div>
+        <div class="code-body">${safeCode}</div>
+      </div>`;
+    });
+
+    // Inline code
+    text = text.replace(/`([^`]+)`/g, '<code>$1</code>');
+
+    // Bold
+    text = text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+
+    // Ordered list
+    text = text.replace(/^(\d+)\. (.+)$/gm, '<li>$2</li>');
+    text = text.replace(/(<li>.*<\/li>\n?)+/g, m => `<ol>${m}</ol>`);
+
+    // Unordered list
+    text = text.replace(/^[•\-\*] (.+)$/gm, '<li>$1</li>');
+    text = text.replace(/(<li>.*<\/li>\n?)+/g, m => {
+      if (m.includes('<ol>')) return m;
+      return `<ul>${m}</ul>`;
+    });
+
+    // Line breaks
+    text = text.replace(/\n/g, '<br>');
+
+    return text;
+  }
+
+  /* ── Copy code ─────────────────────────────────────────── */
+  function copyCode(btn) {
+    const code = btn.closest('.code-block').querySelector('.code-body').textContent;
+    navigator.clipboard.writeText(code).then(() => {
+      btn.textContent = 'Copied!';
+      setTimeout(() => btn.textContent = 'Copy', 1500);
+    });
+  }
+
+  /* ── Toast ─────────────────────────────────────────────── */
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  /* ── Append message ────────────────────────────────────── */
+  function appendMessage(role, content) {
+    const banner = document.getElementById('welcomeBanner');
+    if (banner) banner.remove();
+
+    const isUser = role === 'user';
+    const time = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+
+    const div = document.createElement('div');
+    div.className = 'msg ' + (isUser ? 'user' : 'ai');
+
+    const avatarHTML = isUser
+      ? `<div class="msg-av usr">You</div>`
+      : `<div class="msg-av ai"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 4a2 2 0 110 4 2 2 0 010-4zm-5.6 8.8a2 2 0 110-4 2 2 0 010 4zm11.2 0a2 2 0 110-4 2 2 0 010 4z" fill="#fff"/></svg></div>`;
+
+    const nameHTML = isUser
+      ? `<span class="msg-meta-name">You</span><span>${time}</span>`
+      : `<span class="msg-meta-name ai-name">Ubuntu AI</span><span>${time}</span>`;
+
+    div.innerHTML = `
+      ${avatarHTML}
+      <div class="msg-body">
+        <div class="msg-meta">${nameHTML}</div>
+        <div class="msg-bubble">${isUser ? formatContent(content) : formatContent(content)}</div>
+      </div>`;
+
+    messagesEl.appendChild(div);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    return div;
+  }
+
+  /* ── Typing indicator ──────────────────────────────────── */
+  function showTyping() {
+    const div = document.createElement('div');
+    div.className = 'msg ai';
+    div.id = 'typingMsg';
+    div.innerHTML = `
+      <div class="msg-av ai"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 4a2 2 0 110 4 2 2 0 010-4zm-5.6 8.8a2 2 0 110-4 2 2 0 010 4zm11.2 0a2 2 0 110-4 2 2 0 010 4z" fill="#fff"/></svg></div>
+      <div class="msg-body">
+        <div class="msg-meta"><span class="msg-meta-name ai-name">Ubuntu AI</span></div>
+        <div class="typing-bubble">
+          <div class="t-dot"></div>
+          <div class="t-dot"></div>
+          <div class="t-dot"></div>
+        </div>
+      </div>`;
+    messagesEl.appendChild(div);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function removeTyping() {
+    const t = document.getElementById('typingMsg');
+    if (t) t.remove();
+  }
+
+  /* ── Settings & Built-in Features ──────────────────────── */
+  let apiKey = localStorage.getItem('ubuntu_ai_api_key') || '';
+  
+  function openSettings() {
+    document.getElementById('apiKeyInput').value = apiKey;
+    document.getElementById('settingsModalOverlay').classList.add('show');
+    document.getElementById('apiKeyInput').focus();
+  }
+  
+  function closeSettings() {
+    document.getElementById('settingsModalOverlay').classList.remove('show');
+  }
+  
+  function saveSettings() {
+    apiKey = document.getElementById('apiKeyInput').value.trim();
+    if (apiKey) {
+      localStorage.setItem('ubuntu_ai_api_key', apiKey);
+      showToast('API Key saved successfully!');
+    } else {
+      localStorage.removeItem('ubuntu_ai_api_key');
+      showToast('API Key removed. Using offline mode.');
+    }
+    closeSettings();
+  }
+
+  function getSystemContext() {
+    const ua = navigator.userAgent;
+    const time = new Date().toString();
+    const isOnline = navigator.onLine ? "Yes" : "No";
+    return `[System Context: Browser=${ua}, Time=${time}, Online=${isOnline}]`;
+  }
+
+  function getOfflineResponse(q) {
+    const query = q.toLowerCase();
+    
+    // Quick Built-in Mock Features
+    if (query.includes('update') || query.includes('upgrade')) {
+      return "To update Ubuntu, open your terminal and run:\n```bash\nsudo apt update\nsudo apt upgrade -y\n```\nThis will refresh your package lists and install the newest versions of all packages currently installed on the system.";
+    }
+    if (query === 'date' || query === 'time' || query.includes('time is it')) {
+      return `The current system time is: \n\`\`\`bash\n${new Date().toString()}\n\`\`\``;
+    }
+    if (query.includes('disk usage') || query.includes('df -h')) {
+      return "To check disk usage, run:\n```bash\ndf -h\n```\nHere is a simulated output:\n```bash\nFilesystem      Size  Used Avail Use% Mounted on\nudev            3.9G     0  3.9G   0% /dev\ntmpfs           796M  2.1M  794M   1% /run\n/dev/sda1        49G   25G   22G  54% /\ntmpfs           3.9G   28M  3.9G   1% /dev/shm\n```";
+    }
+    if (query.includes('whoami')) {
+      return "You are currently running as a web simulation user. In a real terminal, running `whoami` would print your username, e.g., `ubuntu` or your custom username.";
+    }
+    if (query.includes('clear')) {
+      setTimeout(clearChat, 600);
+      return "Clearing chat history...";
+    }
+    if (query.includes('install')) {
+      return "To install software on Ubuntu, you can use `apt` or `snap`.\n\nUsing APT:\n```bash\nsudo apt install package-name\n```\n\nUsing Snap:\n```bash\nsudo snap install package-name\n```";
+    }
+    if (query.includes('firewall') || query.includes('ufw')) {
+      return "Uncomplicated Firewall (UFW) is the default firewall tool for Ubuntu.\n\nEnable it:\n```bash\nsudo ufw enable\n```\n\nAllow SSH:\n```bash\nsudo ufw allow ssh\n```\n\nCheck status:\n```bash\nsudo ufw status verbose\n```";
+    }
+    if (query.includes('system info') || query.includes('uname')) {
+      return `Here is your system context:\n\`\`\`bash\nOS: Ubuntu 24.04 LTS (Mock Mode)\nKernel: Linux 6.8.0-xx-generic\nUptime: 2 hours\nBrowser/User-Agent: ${navigator.userAgent}\n\`\`\``;
+    }
+    
+    return "I am currently operating in **offline built-in mode**. Please configure a valid **Gemini API Key** in ⚙️ Settings (top right) to enable full AI conversational features.\n\nBuilt-in mock commands you can try:\n- `system info`\n- `update`\n- `disk usage`\n- `firewall`\n- `time`\n- `clear`";
+  }
+
+  /* ── Send message ──────────────────────────────────────── */
+  async function sendMessage() {
+    const text = inputEl.value.trim();
+    if (!text || sendBtn.disabled) return;
+
+    appendMessage('user', text);
+    
+    // Formatting history for Gemini API
+    let geminiHistory = history.map(msg => ({
+      role: msg.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: msg.content }]
+    }));
+
+    history.push({ role: 'user', content: text });
+
+    inputEl.value = '';
+    inputEl.style.height = 'auto';
+    sendBtn.disabled = true;
+    showTyping();
+
+    if (!apiKey) {
+      setTimeout(() => {
+        removeTyping();
+        const reply = getOfflineResponse(text);
+        history.push({ role: 'assistant', content: reply });
+        appendMessage('assistant', reply);
+        sendBtn.disabled = false;
+        inputEl.focus();
+      }, 700);
+      return;
+    }
+
+    try {
+      const promptContext = getSystemContext() + "\\n\\n" + SYSTEM;
+      
+      const payload = {
+        systemInstruction: { parts: [{ text: promptContext }] },
+        contents: [...geminiHistory, { role: 'user', parts: [{ text }] }],
+        generationConfig: { temperature: 0.7 }
+      };
+
+      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=' + apiKey, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await res.json();
+      removeTyping();
+
+      if (data.error) {
+        throw new Error(data.error.message);
+      }
+
+      const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'No response received. Please try again.';
+      history.push({ role: 'assistant', content: reply });
+      appendMessage('assistant', reply);
+
+    } catch (err) {
+      removeTyping();
+      appendMessage('assistant', `**Connection error:** ${err.message}. \\n\\nPlease check your network connection and verify your API key in Settings.`);
+      console.error(err);
+    }
+
+    sendBtn.disabled = false;
+    inputEl.focus();
+  }
+
+  /* ── Clear chat ────────────────────────────────────────── */
+  function clearChat() {
+    messagesEl.innerHTML = '';
+    history.length = 0;
+
+    const banner = document.createElement('div');
+    banner.className = 'welcome-banner';
+    banner.id = 'welcomeBanner';
+    banner.innerHTML = `
+      <div class="wb-icon"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 4a2 2 0 110 4 2 2 0 010-4zm-5.6 8.8a2 2 0 110-4 2 2 0 010 4zm11.2 0a2 2 0 110-4 2 2 0 010 4z" fill="#fff"/></svg></div>
+      <div class="wb-title">Chat cleared</div>
+      <div class="wb-sub">Start a new conversation below.</div>
+      <div class="wb-chips">
+        <div class="chip" onclick="prefill('How do I install software on Ubuntu?')">Install software</div>
+        <div class="chip" onclick="prefill('What are the most useful terminal commands?')">Terminal commands</div>
+        <div class="chip" onclick="prefill('How do I set up SSH on Ubuntu?')">SSH setup</div>
+        <div class="chip" onclick="prefill('How do I configure a firewall with UFW?')">Firewall setup</div>
+      </div>`;
+    messagesEl.appendChild(banner);
+    showToast('Chat cleared');
+  }
+
+  /* ── Focus input on load ───────────────────────────────── */
+  inputEl.focus();
+</script>
+</body>
+</html>
+
